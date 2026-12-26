@@ -86,7 +86,7 @@ test("reads ordinary JSON content and restricts attachment hosts", async () => {
     assert.equal(u.searchParams.get("client_source"), "web");
     referer = new Headers(init?.headers).get("Referer") ?? "";
     return response({ data: {
-      art_code: row.art_code, notice_title: row.title, notice_content: content, page_size: 56,
+      art_code: row.art_code, notice_title: row.title, notice_content: "\n" + content + "  ", page_size: 56,
       notice_date: row.notice_date, eiTime: row.eiTime, is_ai_summary: "0",
       attach_list: [
         { attach_name: "原文", attach_url: "https://pdf.dfcfw.com/pdf/H2_AN2026.pdf", attach_type: "0", attach_size: 1024 },
@@ -96,7 +96,8 @@ test("reads ordinary JSON content and restricts attachment hosts", async () => {
     } });
   });
   assert.match(referer, /\/600519\/AN202612111832628858\.html$/);
-  assert.equal(result.content, content);
+  assert.equal(result.notice_text, content);
+  assert.equal(result.truncated, false);
   assert.equal(result.page, 2);
   assert.equal(result.page_size, 56);
   assert.equal(result.attachments.length, 2);
@@ -108,11 +109,22 @@ test("accepts JSONP fallback and rejects wrong article or empty body", async () 
   clearNoticeCacheForTests();
   const payload = { data: { art_code: row.art_code, notice_title: row.title, notice_content: "正文", page_size: 1 } };
   const result = await getNoticeContent({ art_code: row.art_code }, async () => new Response(`jQuery_123(${JSON.stringify(payload)});`));
-  assert.equal(result.content, "正文");
+  assert.equal(result.notice_text, "正文");
   clearNoticeCacheForTests();
   await assert.rejects(getNoticeContent({ art_code: row.art_code }, async () => response({ data: { art_code: "AN202612111832628859", notice_title: row.title, notice_content: "正文" } })), /编号与请求不一致/);
   clearNoticeCacheForTests();
   await assert.rejects(getNoticeContent({ art_code: row.art_code }, async () => response({ data: { art_code: row.art_code, notice_title: row.title, notice_content: "" } })), /没有可读正文/);
+});
+
+test("truncated reflects the trimmed body length", async () => {
+  for (const length of [20000, 20001]) {
+    clearNoticeCacheForTests();
+    const result = await getNoticeContent({ art_code: row.art_code }, async () => response({
+      data: { art_code: row.art_code, notice_title: row.title, notice_content: "文".repeat(length) },
+    }));
+    assert.equal(result.truncated, length > 20000);
+    assert.equal(result.notice_text.length, 20000);
+  }
 });
 
 test("dispatch validates tool names and content identifiers", async () => {

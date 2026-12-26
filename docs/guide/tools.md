@@ -43,7 +43,17 @@
 | `stock_code` | 可选 6 位股票代码，用于构造详情页网址和请求来源 |
 | `page` | 正文页码，默认 1。上限由请求参数校验和上游实际页数共同决定。每页通常约 5000 字符 |
 
-响应返回原文、正文长度、页码、HTTPS 附件地址和可选公告详情页网址。服务只返回附件地址，不下载 PDF。附件只保留 `pdf.dfcfw.com` 或 `*.eastmoney.com` HTTPS 链接。
+正文键名由 `content` 改为 `notice_text`。调用方需更新字段读取逻辑。
+
+| 响应字段 | 含义 |
+| --- | --- |
+| `notice_text` | 当前页正文，去掉首尾空白后最多保留 20,000 个 UTF-16 代码单元 |
+| `content_chars` | 返回的 `notice_text` 长度，按 UTF-16 代码单元计 |
+| `truncated` | 去掉首尾空白后的正文长度超过 20,000 时为 `true`。仅去除空白或存在后续页时不会触发 |
+| `page`、`page_size` | 当前页码和总页数 |
+| `attachments`、`detail_url` | 附件列表和可选公告详情页网址 |
+
+服务只返回附件地址，不下载 PDF。附件只保留 `pdf.dfcfw.com` 或 `*.eastmoney.com` HTTPS 链接。
 
 ## 数据边界
 

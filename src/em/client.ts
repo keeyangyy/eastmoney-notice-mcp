@@ -33,7 +33,7 @@ export type NoticeContent = {
   ei_time?: string;
   page: number;
   page_size: number;
-  content: string;
+  notice_text: string;
   content_chars: number;
   truncated: boolean;
   attachments: Array<{ title?: string; url?: string; type?: string; size?: number }>;
@@ -307,9 +307,9 @@ export async function getNoticeContent(input: {
     ei_time: cleanText(d.eitime, 40),
     page,
     page_size: pageSize,
-    content,
+    notice_text: content,
     content_chars: content.length,
-    truncated: typeof d.notice_content === "string" && d.notice_content.length > content.length,
+    truncated: typeof d.notice_content === "string" && d.notice_content.trim().length > content.length,
     attachments: normalizeAttachment(d.attach_list),
     ...(detailUrl ? { detail_url: detailUrl } : {}),
     ai_summary_available: d.is_ai_summary === "1" || d.is_ai_summary === 1,
