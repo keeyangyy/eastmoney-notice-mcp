@@ -1,7 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { clearNoticeCacheForTests, getNoticeContent, searchNotices } from "../src/em/client.ts";
+import { clearNoticeCacheForTests, configureEastmoney, getNoticeContent, searchNotices } from "../src/em/client.ts";
 import { callTool, tools } from "../src/tools.ts";
+
+const TEST_CONFIG = {
+  EASTMONEY_ANN_URL: "https://np-anotice-stock.eastmoney.com/api/security/ann",
+  EASTMONEY_CONTENT_URL: "https://np-cnotice-stock.eastmoney.com/api/content/ann",
+  EASTMONEY_DETAIL_URL: "https://data.eastmoney.com/notices/detail",
+  EASTMONEY_ATTACHMENT_HOSTS: "pdf.dfcfw.com,.eastmoney.com",
+  EASTMONEY_USER_AGENT: "eastmoney-notice-mcp/1.0 (test)",
+};
+configureEastmoney(TEST_CONFIG);
 
 const row = {
   art_code: "AN202612111832628858",
@@ -130,4 +139,60 @@ test("truncated reflects the trimmed body length", async () => {
 test("dispatch validates tool names and content identifiers", async () => {
   await assert.rejects(callTool("x", {}), /未知东财工具/);
   await assert.rejects(getNoticeContent({ art_code: "bad" }), /格式无效/);
+});
+
+test("upstream URLs, user agent and attachment hosts come from configuration", async () => {
+  configureEastmoney({
+    EASTMONEY_ANN_URL: "https://ann.example/api/security/ann",
+    EASTMONEY_CONTENT_URL: "https://content.example/api/content/ann",
+    EASTMONEY_DETAIL_URL: "https://detail.example/notices/detail",
+    EASTMONEY_ATTACHMENT_HOSTS: "files.example,.cdn.example",
+    EASTMONEY_USER_AGENT: "eastmoney-test/2.0",
+  });
+  try {
+    clearNoticeCacheForTests();
+    let seenUrl = "";
+    let seenUa = "";
+    await searchNotices({ stock_codes: ["600519"] }, async (input, init) => {
+      seenUrl = String(input);
+      seenUa = new Headers(init?.headers).get("User-Agent") ?? "";
+      return response({ data: { total_hits: 0, list: [] } });
+    });
+    assert.match(seenUrl, /^https:\/\/ann\.example\/api\/security\/ann\?/);
+    assert.equal(seenUa, "eastmoney-test/2.0");
+
+    clearNoticeCacheForTests();
+    let contentUrl = "";
+    let referer = "";
+    const result = await getNoticeContent({ art_code: row.art_code, stock_code: "600519" }, async (input, init) => {
+      contentUrl = String(input);
+      referer = new Headers(init?.headers).get("Referer") ?? "";
+      return response({ data: {
+        art_code: row.art_code, notice_title: row.title, notice_content: "正文", page_size: 1,
+        attach_list: [
+          { attach_name: "a", attach_url: "https://files.example/a.pdf" },
+          { attach_name: "b", attach_url: "https://a.cdn.example/b.pdf" },
+          { attach_name: "c", attach_url: "https://evil.invalid/c.pdf" },
+        ],
+        security: [{ stock_code: "600519", short_name: "贵州茅台" }],
+      } });
+    });
+    assert.match(contentUrl, /^https:\/\/content\.example\/api\/content\/ann\?/);
+    assert.equal(referer, `https://detail.example/notices/detail/600519/${row.art_code}.html`);
+    assert.equal(result.detail_url, `https://detail.example/notices/detail/600519/${row.art_code}.html`);
+    assert.ok(result.attachments[0]?.url);
+    assert.ok(result.attachments[1]?.url);
+    assert.equal(result.attachments[2]?.url, undefined);
+  } finally {
+    configureEastmoney(TEST_CONFIG);
+    clearNoticeCacheForTests();
+  }
+});
+
+test("invalid upstream configuration is rejected", () => {
+  assert.throws(() => configureEastmoney({ ...TEST_CONFIG, EASTMONEY_ANN_URL: "http://ann.example/api" }));
+  assert.throws(() => configureEastmoney({ ...TEST_CONFIG, EASTMONEY_CONTENT_URL: "https://content.example/api?x=1" }));
+  assert.throws(() => configureEastmoney({ ...TEST_CONFIG, EASTMONEY_DETAIL_URL: "not-a-url" }));
+  assert.throws(() => configureEastmoney({ ...TEST_CONFIG, EASTMONEY_ATTACHMENT_HOSTS: "" }));
+  assert.throws(() => configureEastmoney({ ...TEST_CONFIG, EASTMONEY_USER_AGENT: "bad\r\nheader" }));
 });

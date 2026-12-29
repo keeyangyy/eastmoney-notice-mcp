@@ -53,7 +53,7 @@
 | `page`、`page_size` | 当前页码和总页数 |
 | `attachments`、`detail_url` | 附件列表和可选公告详情页网址 |
 
-服务只返回附件地址，不下载 PDF。附件只保留 `pdf.dfcfw.com` 或 `*.eastmoney.com` HTTPS 链接。
+服务只返回附件地址，不下载 PDF。附件只保留部署配置 EASTMONEY_ATTACHMENT_HOSTS 指定的 HTTPS 链接（默认 `pdf.dfcfw.com` 与 `*.eastmoney.com`）。
 
 ## 数据边界
 

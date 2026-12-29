@@ -1,7 +1,20 @@
-const ANN_URL = "https://np-anotice-stock.eastmoney.com/api/security/ann";
-const CONTENT_URL = "https://np-cnotice-stock.eastmoney.com/api/content/ann";
-const DETAIL_URL = "https://data.eastmoney.com/notices/detail";
-const USER_AGENT = "eastmoney-notice-mcp/1.0 (Cloudflare Worker)";
+export type EastmoneyConfigSource = {
+  EASTMONEY_ANN_URL: string;
+  EASTMONEY_CONTENT_URL: string;
+  EASTMONEY_DETAIL_URL: string;
+  EASTMONEY_ATTACHMENT_HOSTS: string;
+  EASTMONEY_USER_AGENT: string;
+};
+
+export type EastmoneyConfig = {
+  annUrl: string;
+  contentUrl: string;
+  detailUrl: string;
+  attachmentHosts: string[];
+  userAgent: string;
+};
+
+let activeConfig: EastmoneyConfig | null = null;
 
 export type Category = "all" | "major" | "financial" | "financing" | "risk" | "change" | "reorganization" | "holding";
 export type NoticeCode = { stock_code?: string; short_name?: string; ann_type?: string; market_code?: string };
@@ -50,6 +63,64 @@ export class EastmoneyUpstreamError extends Error {
   constructor(message: string) { super(message); this.name = "EastmoneyUpstreamError"; }
 }
 
+function configured(): EastmoneyConfig {
+  if (!activeConfig) throw new EastmoneyUpstreamError("东财上游尚未配置");
+  return activeConfig;
+}
+
+function configUrl(value: unknown): string {
+  if (typeof value !== "string" || !value || value.length > 512)
+    throw new EastmoneyUpstreamError("东财上游配置无效");
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new EastmoneyUpstreamError("东财上游配置无效");
+  }
+  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash)
+    throw new EastmoneyUpstreamError("东财上游配置无效");
+  return url.toString();
+}
+
+function configUserAgent(value: unknown): string {
+  if (typeof value !== "string" || !value || value.length > 200 || /[\r\n]/.test(value))
+    throw new EastmoneyUpstreamError("东财上游配置无效");
+  return value;
+}
+
+function configAttachmentHosts(value: unknown): string[] {
+  if (typeof value !== "string" || !value) throw new EastmoneyUpstreamError("东财上游配置无效");
+  const hosts = value.split(",").map(item => item.trim());
+  if (!hosts.length || hosts.length > 50 || hosts.some(host =>
+    !/^\.?[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/.test(host)))
+    throw new EastmoneyUpstreamError("东财上游配置无效");
+  return hosts;
+}
+
+export function parseEastmoneyConfig(source: EastmoneyConfigSource): EastmoneyConfig {
+  return {
+    annUrl: configUrl(source.EASTMONEY_ANN_URL),
+    contentUrl: configUrl(source.EASTMONEY_CONTENT_URL),
+    detailUrl: configUrl(source.EASTMONEY_DETAIL_URL),
+    attachmentHosts: configAttachmentHosts(source.EASTMONEY_ATTACHMENT_HOSTS),
+    userAgent: configUserAgent(source.EASTMONEY_USER_AGENT),
+  };
+}
+
+export function configureEastmoney(source: EastmoneyConfigSource): void {
+  activeConfig = parseEastmoneyConfig(source);
+}
+
+function attachmentHostAllowed(hostname: string, patterns: string[]): boolean {
+  return patterns.some(pattern => pattern.startsWith(".") ? hostname.endsWith(pattern) : hostname === pattern);
+}
+
+function detailRefererHome(detailUrl: string): string {
+  const url = new URL(detailUrl);
+  url.pathname = url.pathname.replace(/[^/]*$/, "");
+  return url.toString();
+}
+
 function cleanText(value: unknown, max = 500): string | undefined {
   return typeof value === "string" && value.trim() ? value.trim().slice(0, max) : undefined;
 }
@@ -92,7 +163,7 @@ async function requestJson(url: URL, referer?: string, fetcher: FetchLike = fetc
         method: "GET",
         headers: {
           Accept: "application/json, text/javascript, */*;q=0.01",
-          "User-Agent": USER_AGENT,
+          "User-Agent": configured().userAgent,
           ...(referer ? { Referer: referer } : {}),
         },
         redirect: "manual",
@@ -207,7 +278,7 @@ export async function searchNotices(input: {
   if (!Number.isInteger(page) || page < 1 || page > 100_000) throw new Error("page 应为 1–100000");
   if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) throw new Error("page_size 应为 1–100");
 
-  const url = new URL(ANN_URL);
+  const url = new URL(configured().annUrl);
   const params = url.searchParams;
   params.set("sr", "-1");
   params.set("page_size", String(pageSize));
@@ -256,7 +327,8 @@ function normalizeAttachment(value: unknown): NoticeContent["attachments"] {
     if (candidate) {
       try {
         const parsed = new URL(candidate);
-        if (parsed.protocol === "https:" && !parsed.username && !parsed.password && !parsed.port && (parsed.hostname === "pdf.dfcfw.com" || parsed.hostname.endsWith(".eastmoney.com"))) url = parsed.toString();
+        if (parsed.protocol === "https:" && !parsed.username && !parsed.password && !parsed.port &&
+            attachmentHostAllowed(parsed.hostname, configured().attachmentHosts)) url = parsed.toString();
       } catch { /* Ignore malformed attachment links. */ }
     }
     return [{
@@ -280,11 +352,12 @@ export async function getNoticeContent(input: {
   if (stockCode && !/^\d{6}$/.test(stockCode)) throw new Error("stock_code 应为 6 位数字");
   const page = input.page ?? 1;
   if (!Number.isInteger(page) || page < 1 || page > 10_000) throw new Error("page 应为 1–10000");
-  const url = new URL(CONTENT_URL);
+  const config = configured();
+  const url = new URL(config.contentUrl);
   url.searchParams.set("art_code", artCode);
   url.searchParams.set("client_source", "web");
   url.searchParams.set("page_index", String(page));
-  const referer = stockCode ? `${DETAIL_URL}/${stockCode}/${artCode}.html` : `https://data.eastmoney.com/notices/`;
+  const referer = stockCode ? `${config.detailUrl}/${stockCode}/${artCode}.html` : detailRefererHome(config.detailUrl);
   const payload = await requestJson(url, referer, fetcher) as Record<string, unknown>;
   const data = payload.data;
   if (!data || typeof data !== "object") throw new EastmoneyUpstreamError("东财公告正文响应缺少 data");
@@ -297,7 +370,7 @@ export async function getNoticeContent(input: {
   if (!content) throw new EastmoneyUpstreamError("东财该页没有可读正文");
   const security = Array.isArray(d.security) ? d.security.find((x) => x && typeof x === "object") as Record<string, unknown> | undefined : undefined;
   const detailCode = stockCode || cleanText(security?.stock_code,12);
-  const detailUrl = detailCode && /^\d{6}$/.test(detailCode) ? `${DETAIL_URL}/${detailCode}/${artCode}.html` : undefined;
+  const detailUrl = detailCode && /^\d{6}$/.test(detailCode) ? `${config.detailUrl}/${detailCode}/${artCode}.html` : undefined;
   return {
     art_code: artCode,
     title: requiredText(d.notice_title, "notice_title"),

@@ -14,7 +14,7 @@
 ## 自行部署
 
 1. 准备 Node.js 24 和 Cloudflare 账户。执行 `npm ci`、`npx wrangler login`。为 Worker 选择唯一名称，确认 workers.dev 子域或自定义域名。
-2. 运行 `npx wrangler kv namespace create eastmoney-notice-oauth`，为此服务分配单独的 KV。复制 `wrangler.jsonc` 为 `wrangler.local.jsonc`，设置名称、KV 的 id 和 vars。ORIGIN 填 HTTPS 根地址，末尾不带斜杠。ALLOWED_GITHUB_USER_ID 填允许登录的 GitHub 数字 ID 字符串，可用 `gh api user --jq .id` 查询。
+2. 运行 `npx wrangler kv namespace create eastmoney-notice-oauth`，为此服务分配单独的 KV。复制 `wrangler.jsonc` 为 `wrangler.local.jsonc`，设置名称、KV 的 id 和 vars。ORIGIN 填 HTTPS 根地址，末尾不带斜杠。ALLOWED_GITHUB_USER_ID 填允许登录的 GitHub 数字 ID 字符串，可用 `gh api user --jq .id` 查询。模板 vars 已包含默认上游配置：EASTMONEY_ANN_URL、EASTMONEY_CONTENT_URL、EASTMONEY_DETAIL_URL（上游接口与详情页地址）、EASTMONEY_ATTACHMENT_HOSTS（附件主机白名单，逗号分隔）和 EASTMONEY_USER_AGENT；换源时按需修改。
 3. 在 [GitHub OAuth Apps](https://github.com/settings/developers) 注册独立应用。首页填 ORIGIN，回调填 ORIGIN 后接 `/callback`。把 Client ID 放在本地配置的 GITHUB_CLIENT_ID。
 4. 运行以下命令。首次部署到写入密钥前服务会返回 503。按提示输入 GitHub OAuth 应用的 Client Secret，不要把值放进命令、代码或配置文件。
 
@@ -37,6 +37,6 @@ npm run integration
 
 ## 安全和数据限制
 
-只授权本人发起的连接。OAuth 客户端自报名称不构成身份认证。GitHub 登录只用于核对账号 ID。服务要求精确注册的回调、PKCE S256 和 `notices:read` 权限。上游请求发往固定域名，查询条件会传给数据源。服务在实例内短期缓存公开响应，不保证跨实例命中。
+只授权本人发起的连接。OAuth 客户端自报名称不构成身份认证。GitHub 登录只用于核对账号 ID。服务要求精确注册的回调、PKCE S256 和 `notices:read` 权限。上游请求发往部署配置的东财域名，查询条件会传给数据源。服务在实例内短期缓存公开响应，不保证跨实例命中。
 
 第三方数据接口可能变动、限流或返回空数据。请遵守数据提供方的使用条件，独立核对投资信息。MIT 许可仅适用于本项目代码，不授予数据使用或转售许可。详见 [LICENSE](LICENSE)。

@@ -1,6 +1,11 @@
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider'
 export interface Env {
   ORIGIN:string
+  EASTMONEY_ANN_URL:string
+  EASTMONEY_CONTENT_URL:string
+  EASTMONEY_DETAIL_URL:string
+  EASTMONEY_ATTACHMENT_HOSTS:string
+  EASTMONEY_USER_AGENT:string
   GITHUB_CLIENT_ID:string
   GITHUB_CLIENT_SECRET:string
   ALLOWED_GITHUB_USER_ID:string

@@ -11,7 +11,12 @@ test('OAuth, PKCE and MCP end-to-end using a simulated GitHub account',async t=>
   const mf = new Miniflare(convertV4MiniflareOptions({
     modules:true, scriptPath:'dist/index.js', compatibilityDate:'2026-06-01',
     compatibilityFlags:['nodejs_compat'],kvNamespaces:['OAUTH_KV'],
-    bindings:{ORIGIN:origin,ALLOWED_GITHUB_USER_ID:'123',GITHUB_CLIENT_ID:'fixture',GITHUB_CLIENT_SECRET:'fixture'},
+    bindings:{ORIGIN:origin,ALLOWED_GITHUB_USER_ID:'123',GITHUB_CLIENT_ID:'fixture',GITHUB_CLIENT_SECRET:'fixture',
+      EASTMONEY_ANN_URL:'https://ann.example/api/security/ann',
+      EASTMONEY_CONTENT_URL:'https://content.example/api/content/ann',
+      EASTMONEY_DETAIL_URL:'https://detail.example/notices/detail',
+      EASTMONEY_ATTACHMENT_HOSTS:'pdf.dfcfw.com,.eastmoney.com',
+      EASTMONEY_USER_AGENT:'eastmoney-notice-mcp/1.0 (test)'},
     outboundService:async req=>{
       const url=new URL(req.url)
       if(url.hostname==='github.com' && url.pathname==='/login/oauth/access_token')

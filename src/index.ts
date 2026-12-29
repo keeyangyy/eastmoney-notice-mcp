@@ -1,13 +1,17 @@
 import { OAuthProvider } from '@cloudflare/workers-oauth-provider'
 import { authorize,type Env } from './auth.ts'
+import { configureEastmoney } from './em/client.ts'
 import { handleMcp } from './server.ts'
 
 export default {
   async fetch(req:Request,env:Env,ctx:ExecutionContext) {
     const url=new URL(req.url)
-    if(url.origin!==env.ORIGIN || !env.GITHUB_CLIENT_SECRET ||
-      !env.GITHUB_CLIENT_ID || !/^\d+$/.test(env.ALLOWED_GITHUB_USER_ID))
+    if(url.origin!==env.ORIGIN || !env.EASTMONEY_ANN_URL || !env.EASTMONEY_CONTENT_URL ||
+      !env.EASTMONEY_DETAIL_URL || !env.EASTMONEY_ATTACHMENT_HOSTS || !env.EASTMONEY_USER_AGENT ||
+      !env.GITHUB_CLIENT_SECRET || !env.GITHUB_CLIENT_ID || !/^\d+$/.test(env.ALLOWED_GITHUB_USER_ID))
       return new Response('Not configured',{status:503})
+    try { configureEastmoney(env) }
+    catch { return new Response('Not configured',{status:503}) }
     const provider=new OAuthProvider<Env>({
       apiRoute:'/mcp', authorizeEndpoint:'/authorize', tokenEndpoint:'/oauth/token',
       clientRegistrationEndpoint:'/oauth/register',

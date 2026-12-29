@@ -13,6 +13,11 @@
   },
   "vars": {
     "ORIGIN": "",
+    "EASTMONEY_ANN_URL": "https://np-anotice-stock.eastmoney.com/api/security/ann",
+    "EASTMONEY_CONTENT_URL": "https://np-cnotice-stock.eastmoney.com/api/content/ann",
+    "EASTMONEY_DETAIL_URL": "https://data.eastmoney.com/notices/detail",
+    "EASTMONEY_ATTACHMENT_HOSTS": "pdf.dfcfw.com,.eastmoney.com",
+    "EASTMONEY_USER_AGENT": "eastmoney-notice-mcp/1.0 (Cloudflare Worker)",
     "GITHUB_CLIENT_ID": "",
     "ALLOWED_GITHUB_USER_ID": ""
   },
