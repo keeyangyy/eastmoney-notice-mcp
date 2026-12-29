@@ -16,5 +16,5 @@
 
 - 401 通常表示需要连接或重新授权。
 - 403 请核对 GitHub 账号、授权页的接收地址和权限。客户端必须注册准确的 HTTPS 回调或本机回环 HTTP 地址，使用 PKCE S256 并请求 `notices:read`。
-- 503 请部署者核对 ORIGIN、KV 和 GitHub 应用设置。
+- 503 请部署者核对 ORIGIN、EASTMONEY_* 上游配置（`EASTMONEY_ANN_URL`、`EASTMONEY_CONTENT_URL`、`EASTMONEY_DETAIL_URL`、`EASTMONEY_ATTACHMENT_HOSTS`、`EASTMONEY_USER_AGENT`）、KV 和 GitHub 应用设置。
 - 工具可见但查询失败时，检查参数和上游提示。不要把空响应当成无事件。

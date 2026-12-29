@@ -14,16 +14,30 @@
 ## 自行部署
 
 1. 准备 Node.js 24 和 Cloudflare 账户。执行 `npm ci`、`npx wrangler login`。为 Worker 选择唯一名称，确认 workers.dev 子域或自定义域名。
-2. 运行 `npx wrangler kv namespace create eastmoney-notice-oauth`，为此服务分配单独的 KV。复制 `wrangler.jsonc` 为 `wrangler.local.jsonc`，设置名称、KV 的 id 和 vars。ORIGIN 填 HTTPS 根地址，末尾不带斜杠。ALLOWED_GITHUB_USER_ID 填允许登录的 GitHub 数字 ID 字符串，可用 `gh api user --jq .id` 查询。模板 vars 已包含默认上游配置：EASTMONEY_ANN_URL、EASTMONEY_CONTENT_URL、EASTMONEY_DETAIL_URL（上游接口与详情页地址）、EASTMONEY_ATTACHMENT_HOSTS（附件主机白名单，逗号分隔）和 EASTMONEY_USER_AGENT；换源时按需修改。
-3. 在 [GitHub OAuth Apps](https://github.com/settings/developers) 注册独立应用。首页填 ORIGIN，回调填 ORIGIN 后接 `/callback`。把 Client ID 放在本地配置的 GITHUB_CLIENT_ID。
-4. 运行以下命令。首次部署到写入密钥前服务会返回 503。按提示输入 GitHub OAuth 应用的 Client Secret，不要把值放进命令、代码或配置文件。
+2. 运行 `npx wrangler kv namespace create eastmoney-notice-oauth`，记下返回的 KV ID。
+3. 在 [GitHub OAuth Apps](https://github.com/settings/developers) 注册独立应用：首页填 `ORIGIN`，回调填 `ORIGIN` 后接 `/callback`；记下 Client ID 与 Client Secret。
+4. 复制 `wrangler.jsonc` 为 `wrangler.local.jsonc`，填写 vars 与 KV 绑定（`kv_namespaces[0].id`，binding 保持 `OAUTH_KV`）：
+
+| 字段 | 填写内容 |
+| --- | --- |
+| `kv_namespaces[0].id` | 第 2 步创建的专用 KV ID |
+| `ORIGIN` | Worker 源地址，仅 HTTPS、无末尾斜杠 |
+| `GITHUB_CLIENT_ID` | 第 3 步创建的 GitHub OAuth App Client ID |
+| `ALLOWED_GITHUB_USER_ID` | 允许登录的 GitHub 数字 ID 字符串，可用 `gh api user --jq .id` 查询 |
+| `EASTMONEY_ANN_URL` | 公告列表接口地址，须为 HTTPS、不含查询参数和锚点；模板已填默认值 |
+| `EASTMONEY_CONTENT_URL` | 公告正文接口地址，须为 HTTPS、不含查询参数和锚点；模板已填默认值 |
+| `EASTMONEY_DETAIL_URL` | 公告详情页地址前缀（用于生成 `detail_url` 和 Referer），须为 HTTPS、不含查询参数和锚点；模板已填默认值 |
+| `EASTMONEY_ATTACHMENT_HOSTS` | 允许返回的附件主机白名单，逗号分隔；每项为精确主机名或以 `.` 开头的后缀匹配；模板默认 `pdf.dfcfw.com,.eastmoney.com` |
+| `EASTMONEY_USER_AGENT` | 发往上游的 User-Agent，1–200 字符且不能含换行；模板已填默认值 |
+
+5. 运行以下命令。首次部署到写入密钥前、或部署变量缺失/格式非法时服务会返回 503。按提示输入 GitHub OAuth 应用的 Client Secret，不要把值放进命令、代码或配置文件。
 
 ```sh
 npx wrangler deploy --config wrangler.local.jsonc --keep-vars
 npx wrangler secret put GITHUB_CLIENT_SECRET --config wrangler.local.jsonc
 ```
 
-5. 访问 `/.well-known/oauth-authorization-server` 检查服务发现。匿名访问 `/mcp` 应返回 401。若更换域名，同步更新 ORIGIN 和 GitHub 回调。不要混用两个项目的 KV 或密钥。
+6. 访问 `/.well-known/oauth-authorization-server` 检查服务发现。匿名访问 `/mcp` 应返回 401。若更换域名，同步更新 ORIGIN 和 GitHub 回调。不要混用两个项目的 KV 或密钥。
 
 ## 开发与验证
 
